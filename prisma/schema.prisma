@@ -1,0 +1,154 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../generated/prisma"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "windows"]
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model Codigos {
+  id     Int?
+  Nombre String? @db.VarChar(100)
+  Tipo   String? @db.VarChar(1)
+
+  @@ignore
+}
+
+model ConciliacionBancaria {
+  id                         Int      @id @default(autoincrement())
+  fecha                      DateTime @default(now())
+  referencia                 String   @db.VarChar(100)
+  estatus                    String   @db.VarChar(20)
+  monto                      Decimal  @db.Decimal(18, 2)
+  diferencia                 Decimal? @db.Decimal(18, 2)
+  diferenciaFechaPagoCliente String?
+  Pagos                      Pagos[]
+}
+
+model Correlativo {
+  id     Int     @id @default(autoincrement())
+  Tipo   String? @db.VarChar(50)
+  Numero Int?
+  Pagos  Pagos[]
+}
+
+model LogPagos {
+  id               Int      @id @default(autoincrement())
+  pagoId           Int
+  fechaEliminacion DateTime @default(now())
+  usuario          String?  @db.VarChar(100)
+  motivo           String?  @db.VarChar(200)
+}
+
+model Mensaje {
+  id        Int      @id @default(autoincrement())
+  texto     String
+  createdAt DateTime @default(now())
+  de        String
+  para      String
+}
+
+model MovimientosPago {
+  id               Int     @id @default(autoincrement())
+  pagoId           Int
+  tipoDocumento    String  @db.VarChar(50)
+  numeroDocumento  String  @db.VarChar(50)
+  vendedorAsociado String? @db.VarChar(100)
+  Pagos            Pagos   @relation(fields: [pagoId], references: [PK_Pagos])
+}
+
+model Pagos {
+  PK_Pagos                  Int                   @id @default(autoincrement())
+  correlativoId             Int?
+  correlativoNumero         Int?
+  Analista                  String?               @db.VarChar(100)
+  Cliente                   String?               @db.VarChar(100)
+  DescripcionCliente        String?               @db.VarChar(200)
+  Fecha                     DateTime?
+  Banco                     String?               @db.VarChar(100)
+  Observaciones             String?               @db.VarChar(200)
+  Tipo_doc                  String?               @db.VarChar(50)
+  Forma                     String?               @db.VarChar(50)
+  TipoMoneda                String?               @db.VarChar(50)
+  Monto_Bolivares           Decimal?              @db.Decimal(18, 2)
+  Monto_Divisa_Cliente      Decimal?              @db.Decimal(18, 2)
+  Monto_Divisa_Sistema      Decimal?              @db.Decimal(18, 2)
+  Referencia                String?               @db.VarChar(200)
+  NroDocumento              Int?
+  TasaCliente               Decimal?              @db.Decimal(18, 2)
+  TasaSistema               Decimal?              @db.Decimal(18, 2)
+  DiferenciaValor_Dolares   Decimal?              @db.Decimal(18, 2)
+  conciliacionId            Int?
+  estatusConciliacion       String?               @db.VarChar(20)
+  AnalistaConciliacion      String?               @db.VarChar(100)
+  codigoBanco               Int?
+  fechaConciliacionAnalista DateTime?
+  tasaAnalista              Decimal?              @db.Decimal(18, 2)
+  estatusPago               String?               @db.VarChar(20)
+  MovimientosPago           MovimientosPago[]
+  ConciliacionBancaria      ConciliacionBancaria? @relation(fields: [conciliacionId], references: [id])
+  Correlativo               Correlativo?          @relation(fields: [correlativoId], references: [id])
+}
+
+model PasswordResetToken {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  token   String   @unique
+  expires DateTime
+  Usuario Usuario  @relation(fields: [userId], references: [id])
+}
+
+model Permiso {
+  id            Int             @id @default(autoincrement())
+  Nombre        String          @db.VarChar(100)
+  Tipo          String          @db.VarChar(1)
+  RoleOnPermiso RoleOnPermiso[]
+}
+
+model Role {
+  id            Int             @id @default(autoincrement())
+  Nombre        String          @db.VarChar(100)
+  RoleOnPermiso RoleOnPermiso[]
+  Usuario       Usuario[]
+}
+
+model RoleOnPermiso {
+  id        Int     @id @default(autoincrement())
+  roleId    Int
+  permisoId Int
+  Permiso   Permiso @relation(fields: [permisoId], references: [id])
+  Role      Role    @relation(fields: [roleId], references: [id])
+
+  @@unique([roleId, permisoId])
+}
+
+model Usuario {
+  id                                                Int                  @id @default(autoincrement())
+  Nombre                                            String               @db.VarChar(100)
+  email                                             String               @unique @db.VarChar(100)
+  password                                          String               @db.VarChar(255)
+  createdAt                                         DateTime             @default(now())
+  updatedAt                                         DateTime
+  roleId                                            Int?
+  AccesoCruzado_AccesoCruzado_analistaIdToUsuario   AccesoCruzado[]      @relation("AccesoCruzado_analistaIdToUsuario")
+  AccesoCruzado_AccesoCruzado_concedenteIdToUsuario AccesoCruzado[]      @relation("AccesoCruzado_concedenteIdToUsuario")
+  AccesoCruzado_AccesoCruzado_destinoIdToUsuario    AccesoCruzado[]      @relation("AccesoCruzado_destinoIdToUsuario")
+  PasswordResetToken                                PasswordResetToken[]
+  Role                                              Role?                @relation(fields: [roleId], references: [id])
+}
+
+model AccesoCruzado {
+  id                                          Int      @id @default(autoincrement())
+  concedenteId                                Int
+  analistaId                                  Int
+  destinoId                                   Int
+  activo                                      Boolean  @default(true)
+  createdAt                                   DateTime @default(now())
+  Usuario_AccesoCruzado_analistaIdToUsuario   Usuario  @relation("AccesoCruzado_analistaIdToUsuario", fields: [analistaId], references: [id], onUpdate: NoAction)
+  Usuario_AccesoCruzado_concedenteIdToUsuario Usuario  @relation("AccesoCruzado_concedenteIdToUsuario", fields: [concedenteId], references: [id], onUpdate: NoAction)
+  Usuario_AccesoCruzado_destinoIdToUsuario    Usuario  @relation("AccesoCruzado_destinoIdToUsuario", fields: [destinoId], references: [id], onUpdate: NoAction)
+}
